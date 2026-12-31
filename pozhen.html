@@ -1,0 +1,678 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="破陣：打磚塊肉鴿。墨陣會開火、會下壓、會互相掩護；沿分岔地圖一路收集法寶，三章擊破首領。">
+<title>破陣 - FuGames</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="shared/fu.css">
+<script src="shared/fu-palette.js"></script>
+<script src="shared/fu-shell.js" defer></script>
+<script src="pozhen-engine.js"></script>
+<style>
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+.fu-hud[hidden],.fu-dock[hidden]{display:none!important}
+#stage{touch-action:none;cursor:none}
+body.pz-menu #stage{cursor:default}
+.pz-hud-run{min-width:200px}
+.pz-hearts{display:flex;flex-wrap:wrap;gap:3px;max-width:240px}
+.pz-hearts i{width:12px;height:12px;background:var(--fu-seal);clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+.pz-hearts i.off{background:var(--fu-ink-3)}
+.pz-row{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.pz-coin{color:var(--fu-gold)}
+.pz-relics{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;max-width:min(46vw,340px)}
+.pz-glyph{position:relative;display:grid;place-items:center;width:30px;height:30px;font:900 16px/1 var(--fu-font-display);color:var(--fu-paper);background:var(--fu-ink-2);border:1px solid var(--fu-line-strong)}
+.pz-glyph[data-r="2"]{border-color:var(--fu-azure);color:#cfe4ff}
+.pz-glyph[data-r="3"]{border-color:var(--fu-gold);color:var(--fu-gold)}
+.pz-glyph[data-r="0"]{border-color:var(--fu-orchid);color:var(--fu-orchid);background:#1c1426}
+.pz-glyph b{position:absolute;right:-3px;bottom:-4px;font:700 9px/1 var(--fu-font-mono);color:var(--fu-ink-0);background:var(--fu-paper);padding:1px 2px}
+.pz-glyph--lg{width:64px;height:64px;font-size:36px}
+.pz-boss{width:min(520px,80vw);text-align:center}
+.pz-boss .fu-meter{margin-top:6px}
+.pz-seal-btn{position:relative;min-width:132px;justify-content:center}
+.pz-seal-btn .fill{position:absolute;left:0;bottom:0;height:3px;width:calc(var(--v,0)*100%);background:var(--fu-seal);transition:width .15s}
+.pz-seal-btn[data-ready="1"]{background:var(--fu-seal)!important;color:var(--fu-ink-0)}
+.pz-hint{position:fixed;left:50%;bottom:calc(var(--fu-gutter) + 64px);transform:translateX(-50%);z-index:20;pointer-events:none;font:700 12px/1 var(--fu-font-mono);letter-spacing:.16em;color:var(--fu-paper-dim);text-shadow:0 1px 4px #000}
+.pz-banner{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);z-index:30;pointer-events:none;text-align:center;opacity:0;transition:opacity .35s}
+.pz-banner.on{opacity:1}
+.pz-banner strong{display:block;font:900 clamp(40px,9vw,96px)/1 var(--fu-font-display);color:var(--fu-paper);text-shadow:0 4px 30px #000}
+.pz-banner span{display:block;margin-top:10px;font:700 12px/1.3 var(--fu-font-mono);letter-spacing:.2em;color:var(--fu-seal)}
+#hurt{position:fixed;inset:0;pointer-events:none;z-index:15;opacity:0;background:radial-gradient(closest-side,transparent 60%,rgba(255,60,30,.5))}
+/* 選單面板（地圖、獎勵、市集…） */
+.pz-sheet{position:fixed;inset:0;z-index:70;display:grid;place-items:center;padding:calc(var(--fu-topbar-h) + 8px) var(--fu-gutter) var(--fu-gutter);background:radial-gradient(80% 70% at 50% 50%,rgba(7,9,12,.6),rgba(7,9,12,.92));backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+.pz-sheet[hidden]{display:none}
+.pz-sheet>.fu-panel{width:min(640px,100%);max-height:100%;overflow-y:auto}
+.pz-sheet h2{font:900 clamp(26px,5vw,40px)/1.1 var(--fu-font-display);margin:4px 0 6px}
+.pz-sub{color:var(--fu-paper-dim);margin:0 0 16px;font-size:14px}
+.pz-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.pz-card{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:14px;text-align:left;background:var(--fu-ink-2);border:1px solid var(--fu-line-strong);color:var(--fu-paper);cursor:pointer;font:inherit}
+.pz-card:hover:not(:disabled),.pz-card:focus-visible{border-color:var(--fu-seal);outline:none;background:var(--fu-ink-3)}
+.pz-card:disabled{opacity:.45;cursor:not-allowed}
+.pz-card h4{margin:0;font:900 20px/1.1 var(--fu-font-display)}
+.pz-card p{margin:0;font-size:13px;line-height:1.55;color:var(--fu-paper-dim)}
+.pz-card .fu-label{color:var(--fu-mute)}
+.pz-card .price{margin-top:auto;font:700 14px/1 var(--fu-font-mono);color:var(--fu-gold)}
+.pz-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:16px}
+/* 地圖 */
+.pz-map{position:relative;display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(10px,2.4vh,22px) 0;padding:6px 0}
+.pz-map svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.pz-node{position:relative;justify-self:center;display:grid;place-items:center;width:clamp(40px,6.4vh,52px);height:clamp(40px,6.4vh,52px);font:900 clamp(18px,3vh,22px)/1 var(--fu-font-display);color:var(--fu-paper-dim);background:var(--fu-ink-1);border:1px solid var(--fu-line-strong);cursor:default;padding:0}
+.pz-node[data-t="elite"]{color:var(--fu-orchid)}
+.pz-node[data-t="shop"]{color:var(--fu-gold)}
+.pz-node[data-t="rest"]{color:var(--fu-jade)}
+.pz-node[data-t="event"]{color:var(--fu-azure)}
+.pz-node[data-t="boss"]{width:clamp(52px,8vh,64px);height:clamp(52px,8vh,64px);font-size:28px;color:var(--fu-seal);border-color:var(--fu-seal-deep)}
+.pz-node.past{opacity:.35}
+.pz-node.done{background:var(--fu-ink-3);opacity:1;color:var(--fu-paper)}
+.pz-node.here{outline:2px solid var(--fu-paper);outline-offset:3px}
+.pz-node.open{cursor:pointer;border-color:var(--fu-seal);box-shadow:0 0 0 1px var(--fu-seal),0 0 18px rgba(255,75,43,.35);animation:pz-pulse 1.6s ease-in-out infinite}
+.pz-node.open:hover,.pz-node.open:focus-visible{background:var(--fu-seal);color:var(--fu-ink-0);outline:none}
+@keyframes pz-pulse{50%{box-shadow:0 0 0 1px var(--fu-seal),0 0 4px rgba(255,75,43,.2)}}
+.pz-legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:12px;font-size:12px;color:var(--fu-paper-dim)}
+.pz-legend b{font:900 14px/1 var(--fu-font-display);margin-right:4px}
+.pz-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin:12px 0}
+.pz-legend-list{display:grid;gap:8px;margin:0;padding:0;list-style:none;font-size:13px;line-height:1.5}
+.pz-legend-list li{display:grid;grid-template-columns:18px 1fr;gap:10px;align-items:start}
+.pz-legend-list i{width:18px;height:10px;margin-top:5px;display:block}
+.pz-relic-list{display:grid;gap:10px}
+.pz-relic-list div{display:grid;grid-template-columns:30px 1fr;gap:10px;align-items:center;font-size:13px}
+.pz-result-line{font:700 13px/1.4 var(--fu-font-mono);color:var(--fu-paper-dim);word-break:break-all;padding:10px;background:var(--fu-ink-2);border:1px solid var(--fu-line)}
+@media (max-width:640px){
+  #hudBoss{top:calc(var(--fu-topbar-h) + 76px)}
+  .pz-boss{width:calc(100vw - 2*var(--fu-gutter))}
+  .pz-hud-run{min-width:0}
+  .fu-hud--tr{top:auto;bottom:calc(var(--fu-gutter) + 58px);right:var(--fu-gutter)}
+  .pz-relics{max-width:60vw}
+  .pz-glyph{width:24px;height:24px;font-size:13px}
+  .pz-cards{grid-template-columns:1fr}
+  .pz-card{flex-direction:row;flex-wrap:wrap;align-items:center}
+  .pz-card p{flex-basis:100%}
+}
+</style>
+</head>
+<body class="fu-app fu-vignette pz-menu">
+<header class="fu-topbar">
+  <a class="fu-brand" href="index.html"><span class="fu-seal" aria-hidden="true">福遊</span><span class="fu-hide-sm">FuGames</span></a>
+  <div class="fu-topbar__title"><h1 class="fu-heading">破陣</h1><span class="fu-label fu-hide-sm">打磚塊 · 肉鴿</span></div>
+  <div class="fu-topbar__actions">
+    <button class="fu-btn fu-btn--ghost fu-btn--icon" data-fu-open="rules" aria-label="規則" data-fu-tip="規則">?</button>
+    <button class="fu-btn" data-fu-open="settings" aria-controls="settings">設定 <span class="fu-kbd fu-hide-sm">S</span></button>
+  </div>
+</header>
+
+<main class="fu-stage"><canvas id="stage" aria-label="破陣戰場：移動滑鼠或手指控制朱板"></canvas></main>
+<div id="hurt"></div>
+
+<div class="fu-hud fu-hud--tl" id="hudRun" hidden>
+  <section class="fu-panel fu-panel--tight pz-hud-run">
+    <div class="pz-row"><span class="fu-label" id="hudWhere">第一章 · 1/7</span><span class="fu-num pz-coin" id="hudCoins">0 銀</span></div>
+    <div class="pz-hearts" id="hudHearts" style="margin-top:8px" aria-label="命"></div>
+  </section>
+</div>
+<div class="fu-hud fu-hud--tr" id="hudRelics" hidden><div class="pz-relics" id="relicRow"></div></div>
+<div class="fu-hud fu-hud--top" id="hudBoss" hidden>
+  <section class="fu-panel fu-panel--tight fu-panel--quiet pz-boss"><span class="fu-label" id="bossName">首領</span><div class="fu-meter" id="bossMeter" style="--value:1"><i></i></div></section>
+</div>
+<nav class="fu-dock" id="dock" hidden aria-label="戰鬥指令">
+  <button class="fu-btn" id="btnLaunch">發射 <span class="fu-kbd fu-hide-sm">空白</span></button>
+  <button class="fu-btn pz-seal-btn" id="btnSeal" data-ready="0">朱印 <span class="fu-kbd fu-hide-sm">E</span><span class="fill"></span></button>
+  <button class="fu-btn fu-btn--icon" id="btnPause" aria-label="暫停">❚❚</button>
+</nav>
+<div class="pz-hint" id="hint" hidden>點擊或按空白鍵發射</div>
+<div class="pz-banner" id="banner"><strong id="bannerTitle">破陣</strong><span id="bannerSub"></span></div>
+
+<!-- 開場 -->
+<div class="fu-curtain" id="intro">
+  <div class="fu-curtain__inner">
+    <span class="fu-seal fu-seal--lg fu-stamp" aria-hidden="true">破陣</span>
+    <p class="fu-label">FuGames / Ink Breaker</p>
+    <h2 class="fu-display">破陣</h2>
+    <p class="fu-dim">墨陣會開火、會下壓、會互相掩護。沿分岔地圖一路收集法寶，三章擊破首領。</p>
+    <div class="fu-field" style="width:min(360px,100%)"><span>難度</span><div class="fu-seg" id="diffSeg"><button aria-pressed="false" value="0">從容</button><button aria-pressed="true" value="1">標準</button><button aria-pressed="false" value="2">破釜</button></div></div>
+    <div class="fu-curtain__actions">
+      <button class="fu-btn fu-btn--lg" id="btnContinue" hidden>繼續上一局</button>
+      <button class="fu-btn fu-btn--seal fu-btn--lg" id="btnNew">開始新局</button>
+      <button class="fu-btn fu-btn--lg" id="btnDaily">每日挑戰</button>
+    </div>
+    <p class="fu-label" id="careerLine"></p>
+  </div>
+</div>
+
+<!-- 地圖、獎勵、市集、事件、泉、結算共用一個面板 -->
+<div class="pz-sheet" id="sheet" hidden><section class="fu-panel" id="sheetBody"></section></div>
+
+<aside class="fu-drawer" id="settings" aria-label="設定">
+  <div class="fu-drawer__head"><span class="fu-label"><b>■</b> 設定</span><button class="fu-btn fu-btn--ghost fu-btn--icon" data-fu-close aria-label="關閉">✕</button></div>
+  <div class="fu-drawer__body" id="settingsForm">
+    <section>
+      <h3>畫面與聲音</h3>
+      <label class="fu-switch"><span>音效</span><input type="checkbox" name="sound" checked></label>
+      <label class="fu-switch"><span>畫面震動</span><input type="checkbox" name="shake" checked></label>
+      <label class="fu-switch"><span>顯示球的軌跡</span><input type="checkbox" name="trail" checked></label>
+    </section>
+    <section>
+      <h3>這一局</h3>
+      <p class="fu-small fu-dim" id="seedLine">尚未開始</p>
+      <button class="fu-btn fu-btn--block" id="btnAbandon" type="button">放棄這一局</button>
+    </section>
+    <section>
+      <h3>生涯</h3>
+      <div class="pz-stats" id="careerStats"></div>
+    </section>
+  </div>
+</aside>
+
+<aside class="fu-drawer fu-drawer--left" id="rules" aria-label="規則">
+  <div class="fu-drawer__head"><span class="fu-label"><b>■</b> 規則</span><button class="fu-btn fu-btn--ghost fu-btn--icon" data-fu-close aria-label="關閉">✕</button></div>
+  <div class="fu-drawer__body">
+    <section>
+      <h3>怎麼玩</h3>
+      <p>滑鼠、手指或 ← → 鍵移動朱板，點擊或空白鍵發球。球打在板子越外側，彈出去的角度越斜，用這個瞄準。打掉場上所有可破壞的磚塊就破陣。</p>
+      <p>墨陣每隔十來秒往下壓一排，壓過朱色警戒線扣 2 命；掉光所有球扣 2 命；被墨彈打中扣 1 命。命歸零這局就結束。</p>
+      <p><b>朱印</b>：球擊中磚塊會蓄力，滿了按 E 或「朱印」，對板子正上方整列造成 3 傷害，無視護罩，還會清掉那一列的墨彈。</p>
+    </section>
+    <section>
+      <h3>磚塊</h3>
+      <ul class="pz-legend-list" id="brickLegend"></ul>
+    </section>
+    <section>
+      <h3>地圖</h3>
+      <p>每章七層，每次往上走只能選相鄰的路。<b>戰</b>普通戰鬥、<b>精</b>精英（更難，法寶更好）、<b>市</b>市集、<b>奇</b>事件、<b>泉</b>休息（回命或強化法寶）、<b>首</b>首領。打完三章首領就贏了。</p>
+    </section>
+    <section>
+      <h3>法寶</h3>
+      <div class="pz-relic-list" id="relicGlossary"></div>
+    </section>
+    <section>
+      <h3>熱鍵</h3>
+      <p class="fu-small fu-dim">← →／A D 移動 · 空白 發射 · E 朱印 · P 暫停 · S 設定 · ? 規則</p>
+    </section>
+  </div>
+</aside>
+
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js"}}</script>
+<script type="module">
+import { THREE, createStage, inkMaterial, glowMaterial, palette } from './shared/fu-three.js';
+const P = window.PoZhen;
+const $ = id => document.getElementById(id);
+const { W, H } = P;
+const CN = ['', '一', '二', '三'];
+const BRICK_COLOR = { ink: 0x738196, stone: 0xa59d88, gold: palette.gold, gun: palette.orchid, shield: palette.azure, regen: palette.jade, bomb: 0xd8562f, iron: 0x2a323d, boss: 0x2b2236 };
+const BRICK_SWATCH = { ink: '#738196', stone: '#a59d88', gold: 'var(--fu-gold)', gun: 'var(--fu-orchid)', shield: 'var(--fu-azure)', regen: 'var(--fu-jade)', bomb: '#d8562f', iron: '#2a323d' };
+
+// ---------------- 偏好與生涯 ----------------
+let store = null, prefs = { sound: true, shake: true, trail: true };
+const career = () => Object.assign({ runs: 0, wins: 0, best: 0, bestAct: 0, kills: 0 }, store ? store.get('career') : null);
+
+// ---------------- 聲音（WebAudio 合成，無外部檔） ----------------
+let actx = null;
+function beep(freq, dur = 0.06, type = 'square', vol = 0.05, slide = 0) {
+  if (!prefs.sound) return;
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const t = actx.currentTime, o = actx.createOscillator(), g = actx.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t);
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, freq + slide), t + dur);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(actx.destination); o.start(t); o.stop(t + dur + 0.02);
+  } catch (e) { /* 沒有音訊也能玩 */ }
+}
+
+// ---------------- 3D 舞台 ----------------
+const stage = createStage($('stage'), { fov: 38, fog: [40, 110], exposure: 1.08 });
+const { scene, camera } = stage;
+const ex = x => x - W / 2, ey = y => y - H / 2;
+const board = new THREE.Group(); scene.add(board);
+{
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(W + 0.6, H + 1.2, 0.4), inkMaterial('ink1'));
+  floor.position.set(0, -0.3, -0.25); board.add(floor);
+  const grid = new THREE.Group();
+  const lineMat = new THREE.MeshBasicMaterial({ color: palette.ink3, transparent: true, opacity: 0.7 });
+  for (let x = 1; x < W; x++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.02, H), lineMat); m.position.set(ex(x), 0, -0.04); grid.add(m); }
+  board.add(grid);
+  const wallMat = inkMaterial('ink3');
+  for (const sx of [-1, 1]) { const wall = new THREE.Mesh(new THREE.BoxGeometry(0.3, H + 1.2, 0.9), wallMat); wall.position.set(sx * (W / 2 + 0.15), -0.3, 0.2); board.add(wall); }
+  const top = new THREE.Mesh(new THREE.BoxGeometry(W + 0.6, 0.3, 0.9), wallMat); top.position.set(0, H / 2 + 0.15, 0.2); board.add(top);
+  // 朱色警戒線
+  const breach = new THREE.Mesh(new THREE.PlaneGeometry(W, 0.05), glowMaterial('seal', 0.75)); breach.position.set(0, ey(P.BREACH_Y), 0.01); board.add(breach);
+}
+const MAXB = 280;
+const brickGeo = new THREE.BoxGeometry(1, 1, 1); brickGeo.translate(0, 0, 0.5);
+const brickMesh = new THREE.InstancedMesh(brickGeo, inkMaterial(0xffffff, { roughness: 0.6 }), MAXB);
+brickMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); board.add(brickMesh);
+const wardMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), glowMaterial('azure', 0.22), MAXB); board.add(wardMesh);
+const barrelMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.09, 0.12, 0.5, 6), inkMaterial('ink0'), 64); board.add(barrelMesh);
+const bossGroup = new THREE.Group(); board.add(bossGroup);
+const bossBody = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1.4), inkMaterial(0x2b2236, { roughness: 0.5 })); bossBody.position.z = 0.7; bossGroup.add(bossBody);
+const bossEye = new THREE.Mesh(new THREE.OctahedronGeometry(0.34), glowMaterial('orchid', 1)); bossEye.position.set(0, -0.1, 1.5); bossGroup.add(bossEye);
+const paddle = new THREE.Mesh(new THREE.BoxGeometry(1, P.PADDLE_H, 0.5), inkMaterial('seal', { emissive: palette.sealDeep, emissiveIntensity: 0.6, roughness: 0.4 })); paddle.position.z = 0.25; board.add(paddle);
+const paddleEdge = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.06), glowMaterial('paper', 0.9)); paddleEdge.position.z = 0.51; board.add(paddleEdge);
+const barrierLine = new THREE.Mesh(new THREE.PlaneGeometry(W, 0.08), glowMaterial('jade', 0.8)); barrierLine.position.set(0, ey(0.45), 0.02); board.add(barrierLine);
+const ballMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(P.BALL_R, 14, 10), new THREE.MeshBasicMaterial({ color: 0xfff1dc, toneMapped: false }), 8); board.add(ballMesh);
+const ballGlow = new THREE.InstancedMesh(new THREE.SphereGeometry(P.BALL_R * 2.1, 12, 8), glowMaterial('seal', 0.25), 8); board.add(ballGlow);
+const TRAIL = 120; const trailMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(P.BALL_R * 0.7, 6, 4), glowMaterial('seal', 0.35), TRAIL); board.add(trailMesh);
+const bulletMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.13, 8, 6), glowMaterial('orchid', 1), 120); board.add(bulletMesh);
+const shotMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.08, 0.36, 0.08), glowMaterial('gold', 1), 120); board.add(shotMesh);
+const PMAX = 600; const partMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.16, 0.16, 0.16), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), PMAX);
+partMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); board.add(partMesh);
+const sealBeam = new THREE.Mesh(new THREE.PlaneGeometry(1, H), glowMaterial('seal', 0)); sealBeam.position.z = 0.6; board.add(sealBeam);
+const boltMat = new THREE.LineBasicMaterial({ color: palette.azure, transparent: true, opacity: 0, toneMapped: false });
+const bolt = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), boltMat); board.add(bolt);
+
+const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color(), WHITE = new THREE.Color(0xffffff);
+const hide = mesh => { mesh.count = 0; };
+
+function fitCamera() {
+  const aspect = stage.size.aspect || 1;
+  const small = innerWidth <= 640;
+  // 由下往上斜看：板子在近處，墨陣在遠處
+  const tilt = small ? 0.42 : 0.56;
+  const dir = new THREE.Vector3(0, -Math.sin(tilt), Math.cos(tilt));
+  const target = new THREE.Vector3(0, small ? 0.6 : 0.3, 0);
+  const corners = [[-W / 2 - 0.4, -H / 2 - 0.8], [W / 2 + 0.4, -H / 2 - 0.8], [-W / 2 - 0.4, H / 2 + 0.4], [W / 2 + 0.4, H / 2 + 0.4]].map(([x, y]) => new THREE.Vector3(x, y, 0.5));
+  const yTop = small ? 0.74 : 0.8, yBot = small ? -0.62 : -0.8, xLim = small ? 0.96 : 0.9;
+  camera.aspect = aspect;
+  for (let d = 14; d < 90; d += 0.5) {
+    camera.position.copy(target).addScaledVector(dir, d);
+    camera.up.set(0, 1, 0); camera.lookAt(target); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+    if (corners.every(c => { const p = c.clone().project(camera); return Math.abs(p.x) < xLim && p.y < yTop && p.y > yBot; })) break;
+  }
+}
+new ResizeObserver(() => { stage.resize(); fitCamera(); }).observe($('stage'));
+fitCamera();
+
+// ---------------- 遊戲狀態 ----------------
+let run = null, battle = null, paused = false, acc = 0, keyDir = 0, pointerX = null, wantLaunch = false, wantSeal = false;
+let shake = 0, hurtFlash = 0, beam = 0, boltT = 0;
+const parts = []; const trail = [];
+let afterBattle = 0;
+const test = { auto: false, speed: 1 };  // 測試用：自動玩家與加速
+
+function save() { if (store) store.set('run', run && run.phase !== 'over' && run.phase !== 'won' ? run : null); }
+function burst(x, y, color, n = 10, speed = 4) {
+  for (let i = 0; i < n && parts.length < PMAX; i++) {
+    const a = Math.random() * Math.PI * 2, s = speed * (0.4 + Math.random());
+    parts.push({ x, y, z: 0.4, vx: Math.cos(a) * s, vy: Math.sin(a) * s, vz: 2 + Math.random() * 4, life: 0.6 + Math.random() * 0.5, max: 1, color: new THREE.Color(color) });
+  }
+}
+function banner(title, sub = '', ms = 1400) {
+  $('bannerTitle').textContent = title; $('bannerSub').textContent = sub;
+  const el = $('banner'); el.classList.add('on'); clearTimeout(banner.t); banner.t = setTimeout(() => el.classList.remove('on'), ms);
+}
+
+// ---------------- 介面：HUD ----------------
+function renderHud() {
+  const on = !!run;
+  $('hudRun').hidden = !on; $('hudRelics').hidden = !on || !Object.keys(run.relics).length;
+  if (!on) return;
+  const floor = Math.max(0, run.pos.floor + 1);
+  $('hudWhere').textContent = `第${CN[run.act]}章 · ${floor}/${P.FLOORS}`;
+  $('hudCoins').textContent = `${run.coins} 銀`;
+  const hearts = $('hudHearts');
+  if (hearts.childElementCount !== run.maxHp) hearts.innerHTML = '<i></i>'.repeat(run.maxHp);
+  [...hearts.children].forEach((h, i) => h.classList.toggle('off', i >= run.hp));
+  hearts.setAttribute('aria-label', `命 ${run.hp}/${run.maxHp}`);
+  const sig = JSON.stringify(run.relics);
+  if (renderHud.sig !== sig) {
+    renderHud.sig = sig;
+    $('relicRow').innerHTML = Object.entries(run.relics).map(([id, n]) => { const r = P.RELICS[id]; return `<span class="pz-glyph" data-r="${r.rarity}" data-fu-tip="${r.name}：${r.desc}" tabindex="0" aria-label="${r.name}${n > 1 ? ' ' + n + ' 層' : ''}：${r.desc}">${r.glyph}${n > 1 ? `<b>${n}</b>` : ''}</span>`; }).join('');
+  }
+  $('seedLine').textContent = `種子 ${run.seed}${run.daily ? '（每日挑戰）' : ''} · 難度 ${P.DIFFICULTY[run.difficulty].name}`;
+}
+function renderBattleHud() {
+  if (!battle) return;
+  const b = battle.boss;
+  $('hudBoss').hidden = !b;
+  if (b) { $('bossName').textContent = `${b.elite ? '精英' : '首領'} · ${b.name}`; $('bossMeter').style.setProperty('--value', Math.max(0, b.hp / b.max).toFixed(3)); }
+  const seal = $('btnSeal'); seal.style.setProperty('--v', battle.seal.toFixed(3)); seal.dataset.ready = battle.seal >= 1 ? '1' : '0';
+  const stuck = battle.balls.some(x => x.stuck);
+  $('btnLaunch').disabled = !stuck; $('hint').hidden = !stuck || paused;
+}
+
+// ---------------- 介面：面板 ----------------
+const sheet = $('sheet'), body = $('sheetBody');
+function showSheet(html) { body.innerHTML = html; sheet.hidden = false; document.body.classList.add('pz-menu'); const f = body.querySelector('.pz-node.open, .pz-card:not(:disabled), button.fu-btn--seal'); if (f) f.focus({ preventScroll: true }); }
+function hideSheet() { sheet.hidden = true; }
+const relicCard = (id, extra = '') => { const r = P.RELICS[id], n = (run.relics[id] || 0); return `<span class="pz-glyph pz-glyph--lg" data-r="${r.rarity}">${r.glyph}</span><span class="fu-label">${['詛咒', '普通', '稀有', '傳說'][r.rarity]}${n ? ` · 已有 ${n}/${r.max}` : ''}</span><h4>${r.name}</h4><p>${r.desc}</p>${extra}`; };
+
+function showMap() {
+  const av = P.available(run);
+  const rows = [];
+  for (let f = P.FLOORS - 1; f >= 0; f--) {
+    const row = run.map.floors[f];
+    for (let l = 0; l < P.LANES; l++) {
+      const node = row.find(n => n.lane === l);
+      if (!node) { rows.push('<span></span>'); continue; }
+      const open = av.some(n => n.floor === f && n.lane === l);
+      const done = run.path.some(p => p.act === run.act && p.floor === f && p.lane === l);
+      const here = run.pos.floor === f && run.pos.lane === l;
+      const past = f <= run.pos.floor && !done;
+      const name = { battle: '戰鬥', elite: '精英', shop: '市集', event: '事件', rest: '泉', boss: '首領' }[node.type];
+      rows.push(`<button class="pz-node${open ? ' open' : ''}${done ? ' done' : ''}${here ? ' here' : ''}${past ? ' past' : ''}" data-t="${node.type}" data-f="${f}" data-l="${l}" ${open ? '' : 'tabindex="-1" aria-disabled="true"'} aria-label="第 ${f + 1} 層 ${name}${open ? '，可前往' : ''}">${P.NODE_NAMES[node.type]}</button>`);
+    }
+  }
+  showSheet(`<p class="fu-label"><b>${String(run.act).padStart(2, '0')}</b> / 第${CN[run.act]}章 · 選擇下一步</p>
+    <h2>${['', '墨野', '鐵林', '朱城'][run.act]}</h2>
+    <p class="pz-sub">只能往相鄰的路走。精英更難，但法寶更好；首領前一定有泉。</p>
+    <div class="pz-map" id="mapGrid"><svg id="mapLines" aria-hidden="true"></svg>${rows.join('')}</div>
+    <div class="pz-legend"><span><b style="color:var(--fu-paper-dim)">戰</b>戰鬥</span><span><b style="color:var(--fu-orchid)">精</b>精英</span><span><b style="color:var(--fu-gold)">市</b>市集</span><span><b style="color:var(--fu-azure)">奇</b>事件</span><span><b style="color:var(--fu-jade)">泉</b>休息</span><span><b style="color:var(--fu-seal)">首</b>首領</span></div>`);
+  requestAnimationFrame(drawMapLines);
+  body.querySelectorAll('.pz-node.open').forEach(btn => btn.onclick = () => { beep(520, 0.08, 'triangle'); P.enterNode(run, Number(btn.dataset.l)); save(); route(); });
+}
+function drawMapLines() {
+  const grid = $('mapGrid'), svg = $('mapLines'); if (!grid || !svg) return;
+  const box = grid.getBoundingClientRect();
+  const pos = (f, l) => { const el = grid.querySelector(`[data-f="${f}"][data-l="${l}"]`); if (!el) return null; const r = el.getBoundingClientRect(); return [r.left + r.width / 2 - box.left, r.top + r.height / 2 - box.top]; };
+  let out = '';
+  for (let f = 0; f < P.FLOORS - 1; f++) for (const a of run.map.floors[f]) for (const b of run.map.floors[f + 1]) {
+    if (run.map.floors[f + 1].length > 1 && Math.abs(a.lane - b.lane) > 1) continue;
+    const p = pos(f, a.lane), q = pos(f + 1, b.lane); if (!p || !q) continue;
+    const walked = run.path.some(x => x.act === run.act && x.floor === f && x.lane === a.lane) && run.path.some(x => x.act === run.act && x.floor === f + 1 && x.lane === b.lane);
+    out += `<line x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}" stroke="${walked ? 'var(--fu-paper)' : 'var(--fu-line-strong)'}" stroke-width="${walked ? 2 : 1}" ${walked ? '' : 'stroke-dasharray="3 4"'}/>`;
+  }
+  svg.innerHTML = out;
+}
+addEventListener('resize', () => { if (!sheet.hidden && run && run.phase === 'map') drawMapLines(); });
+
+function showReward() {
+  const p = run.pending;
+  const title = p.from === 'boss' ? '首領倒下' : p.from === 'elite' ? '精英擊破' : '破陣';
+  showSheet(`<p class="fu-label"><b>+${p.earned + p.bonus}</b> 銀 · 戰利品</p><h2>${title}</h2><p class="pz-sub">挑一件法寶帶走，或換成 ${p.skipCoins} 銀。</p>
+    <div class="pz-cards">${p.offers.map(id => `<button class="pz-card" data-id="${id}">${relicCard(id)}</button>`).join('')}</div>
+    <div class="pz-actions"><button class="fu-btn" id="skip">不拿，換 ${p.skipCoins} 銀</button></div>`);
+  body.querySelectorAll('.pz-card').forEach(c => c.onclick = () => { beep(780, 0.12, 'triangle'); P.chooseReward(run, c.dataset.id); afterChoice(); });
+  $('skip').onclick = () => { P.chooseReward(run, null); afterChoice(); };
+}
+function afterChoice() { save(); if (run.phase === 'won') return finish(); if (run.phase === 'map' && run.pos.floor === -1) banner(`第${CN[run.act]}章`, ['', '', '鐵林', '朱城'][run.act]); route(); }
+function showShop() {
+  const items = run.pending.items;
+  const card = (it, i) => {
+    const off = it.sold || run.coins < it.price;
+    if (it.kind === 'relic') return `<button class="pz-card" data-i="${i}" ${off ? 'disabled' : ''}>${relicCard(it.id)}<span class="price">${it.sold ? '已售' : it.price + ' 銀'}</span></button>`;
+    if (it.kind === 'heal') return `<button class="pz-card" data-i="${i}" ${off || run.hp >= run.maxHp ? 'disabled' : ''}><span class="pz-glyph pz-glyph--lg" style="color:var(--fu-jade)">藥</span><h4>湯藥</h4><p>回復 ${it.amount} 命。</p><span class="price">${it.sold ? '已售' : it.price + ' 銀'}</span></button>`;
+    return `<button class="pz-card" data-i="${i}" ${off ? 'disabled' : ''}><span class="pz-glyph pz-glyph--lg" style="color:var(--fu-orchid)">淨</span><h4>淨符</h4><p>移除一個詛咒。</p><span class="price">${it.sold ? '已售' : it.price + ' 銀'}</span></button>`;
+  };
+  showSheet(`<p class="fu-label"><b>${run.coins}</b> 銀 · 市集</p><h2>墨市</h2><p class="pz-sub">銀兩只在這一局有用，別留著。</p>
+    <div class="pz-cards">${items.map(card).join('')}</div><div class="pz-actions"><button class="fu-btn fu-btn--seal" id="leave">離開市集</button></div>`);
+  body.querySelectorAll('.pz-card').forEach(c => c.onclick = () => { if (P.shopBuy(run, Number(c.dataset.i))) { beep(660, 0.1, 'triangle'); beep(990, 0.12, 'triangle', 0.03); save(); renderHud(); showShop(); } });
+  $('leave').onclick = () => { P.leaveNode(run); save(); route(); };
+}
+function showEvent() {
+  const ev = P.EVENTS[run.pending.id];
+  if (run.pending.result) {
+    showSheet(`<p class="fu-label">事件</p><h2>${ev.title}</h2><p class="pz-sub">${run.pending.result}</p><div class="pz-actions"><button class="fu-btn fu-btn--seal" id="go">繼續</button></div>`);
+    $('go').onclick = () => { if (run.phase === 'over') return finish(); P.leaveNode(run); save(); route(); };
+    return;
+  }
+  const ch = P.eventChoices(run);
+  showSheet(`<p class="fu-label">事件</p><h2>${ev.title}</h2><p class="pz-sub">${ev.text}</p>
+    <div class="pz-cards">${ch.map((c, i) => `<button class="pz-card" data-i="${i}" ${c.ok ? '' : 'disabled'}><h4>${c.label}</h4><p>${c.hint}</p></button>`).join('')}</div>`);
+  body.querySelectorAll('.pz-card').forEach(c => c.onclick = () => { P.eventChoose(run, Number(c.dataset.i)); beep(440, 0.1, 'triangle'); save(); renderHud(); showEvent(); });
+}
+function showRest() {
+  const o = P.restOptions(run);
+  if (run.pending.result) {
+    showSheet(`<p class="fu-label">泉</p><h2>歇腳</h2><p class="pz-sub">${run.pending.result}</p><div class="pz-actions"><button class="fu-btn fu-btn--seal" id="go">繼續</button></div>`);
+    $('go').onclick = () => { P.leaveNode(run); save(); route(); };
+    return;
+  }
+  showSheet(`<p class="fu-label">泉</p><h2>歇腳</h2><p class="pz-sub">只能做一件事。</p>
+    <div class="pz-cards"><button class="pz-card" id="heal"><span class="pz-glyph pz-glyph--lg" style="color:var(--fu-jade)">泉</span><h4>飲泉</h4><p>回復 ${o.heal} 命（目前 ${run.hp}/${run.maxHp}）。</p></button>
+    <button class="pz-card" id="temper" ${o.temper ? '' : 'disabled'}><span class="pz-glyph pz-glyph--lg" style="color:var(--fu-gold)">煉</span><h4>煉寶</h4><p>${o.temper ? '隨機把一件還沒滿層的法寶升一層。' : '沒有能升級的法寶。'}</p></button></div>`);
+  $('heal').onclick = () => { P.restChoose(run, 'heal'); beep(520, 0.2, 'sine'); save(); renderHud(); showRest(); };
+  $('temper').onclick = () => { P.restChoose(run, 'temper'); beep(700, 0.2, 'sine'); save(); renderHud(); showRest(); };
+}
+
+function shareText() {
+  const t = run.tally, won = run.phase === 'won';
+  const where = won ? '三章全破' : `倒在第${CN[run.act]}章第 ${Math.max(1, run.pos.floor + 1)} 層`;
+  const url = `${location.origin}${location.pathname}?seed=${run.seed}&d=${run.difficulty}`;
+  return `破陣 ${won ? '🏯' : '🖌'} ${where} · ${P.score(run)} 分 · 擊碎 ${t.kills} 塊 · 最高連擊 ${t.bestCombo}${run.daily ? ' · 每日挑戰 ' + new Date().toISOString().slice(0, 10) : ''}\n${url}`;
+}
+function finish() {
+  battle = null; setBattleUi(false);
+  const won = run.phase === 'won', sc = P.score(run), t = run.tally;
+  const c = career(); c.runs++; if (won) c.wins++; c.best = Math.max(c.best, sc); c.bestAct = Math.max(c.bestAct, won ? 4 : run.act); c.kills += t.kills;
+  if (store) { store.set('career', c); store.set('run', null); }
+  beep(won ? 880 : 220, 0.5, 'triangle', 0.06, won ? 400 : -120);
+  const relics = Object.entries(run.relics).map(([id, n]) => `<span class="pz-glyph" data-r="${P.RELICS[id].rarity}" title="${P.RELICS[id].name}">${P.RELICS[id].glyph}${n > 1 ? `<b>${n}</b>` : ''}</span>`).join('');
+  showSheet(`<p class="fu-label">${won ? '三章全破' : `倒在第${CN[run.act]}章 · 第 ${Math.max(1, run.pos.floor + 1)} 層`}</p><h2>${won ? '陣破城開' : '墨盡'}</h2>
+    <div class="pz-stats">
+      <div class="fu-stat"><span class="fu-label">分數</span><span class="fu-stat__value">${sc}</span></div>
+      <div class="fu-stat"><span class="fu-label">擊碎</span><span class="fu-stat__value">${t.kills}</span></div>
+      <div class="fu-stat"><span class="fu-label">走過</span><span class="fu-stat__value">${t.floors}<small>層</small></span></div>
+      <div class="fu-stat"><span class="fu-label">最高連擊</span><span class="fu-stat__value">${t.bestCombo}</span></div>
+    </div>
+    <div class="pz-relics" style="justify-content:flex-start;max-width:none;margin-bottom:12px">${relics || '<span class="fu-dim fu-small">沒有法寶</span>'}</div>
+    <p class="pz-result-line" id="shareLine">${shareText().replace(/\n/g, '<br>')}</p>
+    <div class="pz-actions"><button class="fu-btn" id="share">複製成績</button><button class="fu-btn" id="same">同種子再戰</button><button class="fu-btn fu-btn--seal" id="again">新的一局</button></div>`);
+  $('share').onclick = async () => { try { await navigator.clipboard.writeText(shareText()); Fu.toast('成績已複製', { tone: 'ok' }); } catch (e) { Fu.toast('無法複製，請手動選取上面的文字', { tone: 'warn' }); } };
+  $('same').onclick = () => startRun({ seed: run.seed, difficulty: run.difficulty });
+  $('again').onclick = () => { hideSheet(); run = null; renderHud(); renderIntro(); $('intro').hidden = false; };
+}
+
+// ---------------- 流程 ----------------
+function route() {
+  renderHud();
+  if (!run) return;
+  switch (run.phase) {
+    case 'map': return showMap();
+    case 'battle': return startBattle();
+    case 'reward': return showReward();
+    case 'shop': return showShop();
+    case 'event': return showEvent();
+    case 'rest': return showRest();
+    default: return finish();
+  }
+}
+function setBattleUi(on) {
+  $('dock').hidden = !on; $('hudBoss').hidden = !on || !(battle && battle.boss);
+  document.body.classList.toggle('pz-menu', !on);
+  if (!on) $('hint').hidden = true;
+}
+function startBattle() {
+  hideSheet();
+  battle = new P.Battle(run);
+  paused = false; acc = 0; afterBattle = 0; parts.length = 0; trail.length = 0;
+  setBattleUi(true); renderBattleHud();
+  const kind = run.pending.kind;
+  const sub = kind === 'boss' ? `首領 · ${battle.boss.name}` : kind === 'elite' ? `精英 · ${battle.boss.name}` : `第 ${run.pos.floor + 1} 層 · ${battle.remaining()} 塊`;
+  banner(kind === 'boss' ? '決戰' : kind === 'elite' ? '強敵' : '列陣', sub, 1500);
+  if (pointerX == null) pointerX = W / 2;
+}
+function startRun(opts) {
+  run = P.newRun(opts);
+  $('intro').hidden = true; save();
+  banner('第一章', '墨野', 1200);
+  route();
+}
+function renderIntro() {
+  const c = career();
+  $('careerLine').textContent = c.runs ? `生涯 ${c.runs} 局 · 破關 ${c.wins} 次 · 最高 ${c.best} 分` : '第一次來？先選「從容」熟悉手感。';
+  const saved = store && store.get('run');
+  $('btnContinue').hidden = !(saved && saved.v === 1);
+  $('careerStats').innerHTML = `<div class="fu-stat"><span class="fu-label">局數</span><span class="fu-stat__value">${c.runs}</span></div><div class="fu-stat"><span class="fu-label">破關</span><span class="fu-stat__value">${c.wins}</span></div><div class="fu-stat"><span class="fu-label">最高分</span><span class="fu-stat__value">${c.best}</span></div><div class="fu-stat"><span class="fu-label">累計擊碎</span><span class="fu-stat__value">${c.kills}</span></div>`;
+}
+
+// ---------------- 戰鬥事件 → 特效與聲音 ----------------
+function handleEvents(list) {
+  for (const e of list) {
+    switch (e.type) {
+      case 'hit': if (e.source === 'ball') beep(300 + Math.random() * 60, 0.04, 'square', 0.03); break;
+      case 'kill': { const b = battle.bricks.find(x => x.id === e.id); burst(e.x, e.y, BRICK_COLOR[e.kind] || 0xffffff, e.source === 'rout' ? 6 : 12); if (e.source !== 'rout') beep(520 + Math.random() * 200, 0.06, 'square', 0.035); void b; break; }
+      case 'boom': burst(e.x, e.y, 0xffb070, 26, 7); shake = Math.max(shake, 0.35); beep(110, 0.25, 'sawtooth', 0.06, -60); break;
+      case 'blocked': burst(e.x, e.y, palette.azure, 4, 2); beep(900, 0.04, 'sine', 0.025); break;
+      case 'clink': beep(1300, 0.03, 'sine', 0.02); break;
+      case 'paddle': beep(200, 0.05, 'triangle', 0.05); break;
+      case 'launch': beep(420, 0.08, 'triangle', 0.05, 200); break;
+      case 'fire': if (e.boss) beep(160, 0.12, 'sawtooth', 0.03, -40); break;
+      case 'hurt': hurtFlash = 1; shake = Math.max(shake, e.why === 'breach' ? 0.6 : 0.3); beep(90, 0.3, 'sawtooth', 0.07, -40); if (e.why === 'breach') Fu.toast(`墨陣壓過警戒線，扣 ${e.n} 命`, { tone: 'seal', ms: 1800 }); renderHud(); break;
+      case 'drop': Fu.toast(`掉球，扣 ${battle.s.dropCost} 命`, { tone: 'seal', ms: 1600 }); break;
+      case 'barrier': burst(e.x, 0.45, palette.jade, 10, 3); beep(600, 0.1, 'sine', 0.05); break;
+      case 'seal': beam = 1; sealBeam.scale.x = e.hi - e.lo; sealBeam.position.x = ex((e.lo + e.hi) / 2); shake = Math.max(shake, 0.4); beep(140, 0.35, 'sawtooth', 0.07, 300); break;
+      case 'chain': { const g = bolt.geometry; g.setFromPoints([new THREE.Vector3(ex(e.x1), ey(e.y1), 0.8), new THREE.Vector3(ex((e.x1 + e.x2) / 2) + 0.2, ey((e.y1 + e.y2) / 2), 1.1), new THREE.Vector3(ex(e.x2), ey(e.y2), 0.8)]); boltT = 1; beep(1400, 0.05, 'square', 0.02); break; }
+      case 'split': beep(880, 0.06, 'triangle', 0.04); break;
+      case 'coin': if (e.n >= 5) beep(1200, 0.08, 'triangle', 0.03); renderHud(); break;
+      case 'heal': renderHud(); Fu.toast('吸墨：回復 1 命', { tone: 'ok', ms: 1400 }); break;
+      case 'phoenix': Fu.toast('不滅：浴火重生', { tone: 'ok' }); banner('不滅', '回復 5 命'); renderHud(); break;
+      case 'combo': if (e.n >= 20) Fu.toast(`${e.n} 連擊！`, { tone: 'info', ms: 1000 }); break;
+      case 'descend': beep(70, 0.2, 'sine', 0.05); break;
+      case 'summon': Fu.toast('首領召來新的墨磚', { tone: 'warn', ms: 1400 }); break;
+      case 'bossDown': burst(e.x, e.y, palette.orchid, 60, 9); shake = 1; banner('擊破', e.name, 1400); break;
+      case 'win': beep(660, 0.15, 'triangle', 0.05); setTimeout(() => beep(990, 0.25, 'triangle', 0.05), 120); if (!battle.boss || battle.boss.elite) banner('破陣', `+${battle.coinsEarned} 銀`, 1300); break;
+      case 'lose': banner('墨盡', '', 1600); break;
+    }
+  }
+}
+
+// ---------------- 輸入 ----------------
+const ray = new THREE.Raycaster(), plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), ndc = new THREE.Vector2(), hit = new THREE.Vector3();
+function pointerToX(ev) {
+  const r = $('stage').getBoundingClientRect();
+  ndc.set((ev.clientX - r.left) / r.width * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  if (ray.ray.intersectPlane(plane, hit)) return hit.x + W / 2;
+  return null;
+}
+const stageEl = $('stage');
+stageEl.addEventListener('pointermove', e => { const x = pointerToX(e); if (x != null) { pointerX = x; keyDir = 0; } });
+stageEl.addEventListener('pointerdown', e => { const x = pointerToX(e); if (x != null) pointerX = x; if (battle && !paused) wantLaunch = true; if (actx && actx.state === 'suspended') actx.resume(); });
+addEventListener('keydown', e => {
+  if (e.target.closest && e.target.closest('input,select,textarea')) return;
+  if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') { keyDir = -1; pointerX = null; }
+  if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') { keyDir = 1; pointerX = null; }
+  if (e.key === ' ' && battle) { e.preventDefault(); wantLaunch = true; }
+  if ((e.key === 'e' || e.key === 'E' || e.key === 'w' || e.key === 'W') && battle) wantSeal = true;
+  if ((e.key === 'p' || e.key === 'P') && battle) setPaused(!paused);
+});
+addEventListener('keyup', e => { if (['ArrowLeft', 'ArrowRight', 'a', 'A', 'd', 'D'].includes(e.key)) keyDir = 0; });
+$('btnLaunch').onclick = () => { wantLaunch = true; };
+$('btnSeal').onclick = () => { wantSeal = true; };
+$('btnPause').onclick = () => setPaused(!paused);
+function setPaused(v) {
+  paused = v; $('btnPause').textContent = v ? '▶' : '❚❚'; $('btnPause').setAttribute('aria-label', v ? '繼續' : '暫停');
+  if (v) banner('暫停', '按 P 或 ▶ 繼續', 600000); else $('banner').classList.remove('on');
+}
+document.addEventListener('fu:open', () => { if (battle && !paused) { setPaused(true); setPaused.auto = true; } });
+document.addEventListener('fu:close', () => { if (setPaused.auto) { setPaused.auto = false; setPaused(false); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden && battle && !paused) setPaused(true); });
+
+// ---------------- 每幀 ----------------
+function syncScene(dt, t) {
+  const bricks = battle ? battle.bricks : [];
+  let n = 0, w = 0, g = 0;
+  for (const b of bricks) {
+    if (!b.alive || b.type === 'boss' || n >= MAXB) continue;
+    const depth = b.type === 'iron' ? 0.55 : 0.28 + 0.2 * Math.min(4, b.hp);
+    const pulse = b.type === 'bomb' ? 1 + 0.04 * Math.sin(t * 8 + b.id) : 1;
+    V.set(ex(b.x), ey(b.y), 0); S.set(b.w * pulse, b.h * pulse, depth); M.compose(V, Q.identity(), S); brickMesh.setMatrixAt(n, M);
+    C.set(BRICK_COLOR[b.type]); if (b.type === 'regen') C.lerp(WHITE, 0.15 + 0.15 * Math.sin(t * 3 + b.id));
+    if (b.flash > 0) C.lerp(WHITE, b.flash * 0.8);
+    brickMesh.setColorAt(n, C); n++;
+    if (battle.warded(b) && w < MAXB) { V.set(ex(b.x), ey(b.y), depth / 2); S.set(b.w + 0.1, b.h + 0.1, depth + 0.1); M.compose(V, Q.identity(), S); wardMesh.setMatrixAt(w++, M); }
+    if (b.type === 'gun' && g < 64) { V.set(ex(b.x), ey(b.y - b.h / 2 - 0.12), depth * 0.5); M.compose(V, Q.identity(), S.set(1, 1, 1)); barrelMesh.setMatrixAt(g++, M); }
+  }
+  brickMesh.count = n; brickMesh.instanceMatrix.needsUpdate = true; if (brickMesh.instanceColor) brickMesh.instanceColor.needsUpdate = true;
+  wardMesh.count = w; wardMesh.instanceMatrix.needsUpdate = true;
+  barrelMesh.count = g; barrelMesh.instanceMatrix.needsUpdate = true;
+  const boss = battle && battle.boss && battle.boss.alive ? battle.boss : null;
+  bossGroup.visible = !!boss;
+  if (boss) {
+    bossGroup.position.set(ex(boss.x), ey(boss.y), 0); bossBody.scale.set(boss.w, boss.h, 1);
+    bossBody.material.emissive.set(palette.orchid); bossBody.material.emissiveIntensity = boss.flash * 0.8 + (boss.hp < boss.max / 2 ? 0.15 + 0.1 * Math.sin(t * 6) : 0.05);
+    bossEye.rotation.y = t * 2; bossEye.scale.setScalar(boss.hp < boss.max / 2 ? 1.25 : 1);
+  }
+  // 板子
+  const p = battle ? battle.paddle : { x: W / 2, w: run ? P.stats(run).paddleW : 2.4 };
+  paddle.position.set(ex(p.x), ey(P.PADDLE_Y), 0.25); paddle.scale.x = p.w;
+  paddleEdge.position.set(ex(p.x), ey(P.PADDLE_Y + P.PADDLE_H / 2), 0.51); paddleEdge.scale.x = p.w;
+  barrierLine.visible = !!(battle && battle.barrier > 0); barrierLine.material.opacity = 0.5 + 0.3 * Math.sin(t * 4);
+  // 球與軌跡
+  const balls = battle ? battle.balls : [];
+  balls.forEach((b, i) => { if (i >= 8) return; V.set(ex(b.x), ey(b.y), P.BALL_R + 0.05); M.compose(V, Q.identity(), S.set(1, 1, 1)); ballMesh.setMatrixAt(i, M); ballGlow.setMatrixAt(i, M); if (prefs.trail && !b.stuck && battle && !paused) trail.push({ x: b.x, y: b.y, life: 0.25 }); });
+  ballMesh.count = ballGlow.count = Math.min(8, balls.length); ballMesh.instanceMatrix.needsUpdate = ballGlow.instanceMatrix.needsUpdate = true;
+  while (trail.length > TRAIL) trail.shift();
+  let k = 0;
+  for (let i = trail.length - 1; i >= 0; i--) { const tr = trail[i]; tr.life -= dt; if (tr.life <= 0) { trail.splice(i, 1); continue; } const s = tr.life / 0.25; V.set(ex(tr.x), ey(tr.y), P.BALL_R); M.compose(V, Q.identity(), S.set(s, s, s)); trailMesh.setMatrixAt(k++, M); }
+  trailMesh.count = k; trailMesh.instanceMatrix.needsUpdate = true;
+  // 墨彈與射擊
+  const bul = battle ? battle.bullets : []; bulletMesh.count = Math.min(120, bul.length);
+  bul.slice(0, 120).forEach((u, i) => { V.set(ex(u.x), ey(u.y), 0.4); M.compose(V, Q.identity(), S.set(1, 1.4, 1)); bulletMesh.setMatrixAt(i, M); }); bulletMesh.instanceMatrix.needsUpdate = true;
+  const sh = battle ? battle.shots : []; shotMesh.count = Math.min(120, sh.length);
+  sh.slice(0, 120).forEach((s, i) => { V.set(ex(s.x), ey(s.y), 0.4); M.compose(V, Q.identity(), S.set(1, 1, 1)); shotMesh.setMatrixAt(i, M); }); shotMesh.instanceMatrix.needsUpdate = true;
+  // 碎屑
+  let m = 0;
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const q = parts[i]; q.life -= dt; if (q.life <= 0) { parts.splice(i, 1); continue; }
+    q.vz -= 14 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z = Math.max(0.08, q.z + q.vz * dt); if (q.z <= 0.08) { q.vz *= -0.3; q.vx *= 0.8; q.vy *= 0.8; }
+    const s = Math.min(1, q.life * 2); V.set(ex(q.x), ey(q.y), q.z); M.compose(V, Q.setFromEuler(new THREE.Euler(q.life * 9, q.life * 7, 0)), S.set(s, s, s)); partMesh.setMatrixAt(m, M); partMesh.setColorAt(m, q.color); m++;
+  }
+  partMesh.count = m; partMesh.instanceMatrix.needsUpdate = true; if (partMesh.instanceColor) partMesh.instanceColor.needsUpdate = true;
+  // 朱印光柱、雷鏈
+  beam = Math.max(0, beam - dt * 2.2); sealBeam.material.opacity = beam * 0.85;
+  boltT = Math.max(0, boltT - dt * 5); boltMat.opacity = boltT;
+}
+
+stage.loop((dt, t, { reducedMotion }) => {
+  if (battle && !paused && !battle.result) {
+    acc += Math.min(dt, 0.05) * (test.speed || 1);
+    let first = true;
+    while (acc >= P.DT) {
+      acc -= P.DT;
+      const input = test.auto ? P.autopilot(battle) : { x: pointerX, dir: keyDir, launch: first && wantLaunch, seal: first && wantSeal };
+      if (first) { wantLaunch = false; wantSeal = false; first = false; }
+      battle.step(input);
+      handleEvents(battle.events);
+      if (battle.result) break;
+    }
+    renderBattleHud();
+    if (battle.result && !afterBattle) afterBattle = performance.now();
+  } else { wantLaunch = false; wantSeal = false; }
+  if (battle && battle.result && afterBattle && performance.now() - afterBattle > 1300) {
+    const b = battle; battle = null; afterBattle = 0;
+    P.finishBattle(run, b); save(); setBattleUi(false); renderHud();
+    route();
+  }
+  syncScene(dt, t);
+  // 鏡頭震動與受傷紅暈
+  const amp = prefs.shake && !reducedMotion ? shake * 0.25 : 0;
+  board.position.set((Math.random() - 0.5) * amp, (Math.random() - 0.5) * amp, 0);
+  shake = Math.max(0, shake - dt * 2.5);
+  hurtFlash = Math.max(0, hurtFlash - dt * 2); $('hurt').style.opacity = hurtFlash.toFixed(2);
+  if (!battle) board.rotation.z = reducedMotion ? 0 : Math.sin(t * 0.2) * 0.015;
+  else board.rotation.z = 0;
+});
+
+// ---------------- 開機 ----------------
+function legend() {
+  $('brickLegend').innerHTML = Object.entries(P.BRICKS).filter(([k]) => k !== 'boss').map(([k, b]) => `<li><i style="background:${BRICK_SWATCH[k]}"></i><span><b>${b.name}</b> ${b.desc || (k === 'ink' ? '一下就碎。' : k === 'stone' ? '比較硬，越高越耐打。' : k === 'gold' ? '打碎得到 6 銀。' : '')}</span></li>`).join('');
+  $('relicGlossary').innerHTML = Object.entries(P.RELICS).map(([id, r]) => `<div><span class="pz-glyph" data-r="${r.rarity}">${r.glyph}</span><span><b>${r.name}</b>${r.max > 1 ? `（最多 ${r.max} 層）` : ''} ${r.desc}</span></div>`).join('');
+}
+// 開場時背景擺一面示範墨陣
+function demoBattle() {
+  const demo = P.newRun({ seed: 20261231 }); demo.phase = 'battle'; demo.pending = { kind: 'battle', battleSeed: 7 }; demo.pos.floor = 2;
+  battle = new P.Battle(demo); battle.result = 'demo';
+}
+window.addEventListener('load', () => {
+  store = Fu.prefs('pozhen', { sound: true, shake: true, trail: true });
+  prefs = { sound: store.get('sound') !== false, shake: store.get('shake') !== false, trail: store.get('trail') !== false };
+  Fu.bindSettings('settingsForm', store, (name, value) => { prefs[name] = value; });
+  Fu.hotkey('s', '開關設定', () => Fu.toggle('settings'));
+  Fu.hotkey('?', '規則', () => Fu.toggle('rules'));
+  legend(); renderIntro(); demoBattle();
+  let diff = Number(store.get('difficulty') ?? 1);
+  const seg = $('diffSeg');
+  seg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(Number(b.value) === diff)));
+  seg.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; diff = Number(b.value); store.set('difficulty', diff); seg.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
+  $('btnNew').onclick = () => { battle = null; startRun({ difficulty: diff }); };
+  $('btnDaily').onclick = () => { battle = null; const day = new Date().toISOString().slice(0, 10); startRun({ seed: P.hashSeed('pozhen:' + day), difficulty: 1, daily: true }); };
+  $('btnContinue').onclick = () => { const saved = store.get('run'); if (!saved) return; battle = null; run = saved; $('intro').hidden = true; route(); };
+  $('btnAbandon').onclick = () => { if (!run) return; Fu.close('settings'); setPaused.auto = false; paused = false; run.phase = 'over'; battle = null; finish(); };
+  const q = new URLSearchParams(location.search);
+  if (q.has('seed')) { const s = Number(q.get('seed')) >>> 0; if (s) { battle = null; startRun({ seed: s, difficulty: Number(q.get('d') ?? 1) }); } }
+  window.__pozhen = { get run() { return run; }, get battle() { return battle; }, P, test };
+});
+</script>
+</body>
+</html>

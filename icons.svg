@@ -34,6 +34,9 @@
   <symbol id="pulse_arena" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
     <circle cx="24" cy="24" r="17"/><circle cx="24" cy="24" r="5"/><path d="M16 16C10 20 10 28 16 32M32 16C38 20 38 28 32 32"/>
   </symbol>
+  <symbol id="pozhen" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="9" y="9" width="8" height="5"/><rect x="20" y="9" width="8" height="5"/><rect x="31" y="9" width="8" height="5"/><rect x="14.5" y="17" width="8" height="5"/><rect x="25.5" y="17" width="8" height="5"/><circle cx="27" cy="30" r="2.5"/><path d="M15 38L33 38"/>
+  </symbol>
   <symbol id="star_feast" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
     <circle cx="20" cy="27" r="12"/><circle cx="36" cy="12" r="4"/><circle cx="36" cy="36" r="4"/><circle cx="11" cy="10" r="2" fill="currentColor"/>
   </symbol>
