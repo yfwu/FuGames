@@ -148,6 +148,20 @@ const MOTIFS = {
     const p = Math.max(0, w) ** 4;
     return [.18 + p * 1.5, p > .55 ? col(c.d % 2 ? 'azure' : 'seal', .1) : BASE[c.k % 3]];
   },
+  pozhen(c, t) {
+    // 打磚塊：上方幾排墨陣，被一顆朱球一格格敲開
+    const bx = 11 * Math.sin(t * 0.9), bz = 6 * Math.cos(t * 1.3) + 2;
+    const db = (c.x - bx) ** 2 + (c.z - bz) ** 2;
+    if (db < 2.2) return [1.6, col('seal')];
+    if (c.z < -4 && c.z > -13 && c.d < 15) {
+      const gone = ((c.k * 37 + Math.floor(t * 1.5)) % 23) === 0;
+      if (gone) return [0.1, BASE[c.k % 3]];
+      const tone = c.k === 3 ? col('azure', 0.2) : c.k === 5 ? col('orchid', 0.2) : c.k === 1 ? col('gold', 0.3) : col('bone', 0.45);
+      return [0.55 + 0.15 * ((c.q + c.r) & 1), tone];
+    }
+    if (c.z > 10.5 && c.z < 12.5 && Math.abs(c.x - bx * 0.8) < 3.2) return [0.5, col('seal', 0.1)];
+    return [.12, BASE[c.k % 3]];
+  },
   territory_loop(c, t) {
     const seeds = [0, 1, 2, 3].map(i => [Math.cos(i * 1.57 + t * .08) * 9, Math.sin(i * 1.57 + t * .08) * 9]);
     let best = 1e9, second = 1e9, who = 0;
